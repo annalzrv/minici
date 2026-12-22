@@ -2,8 +2,8 @@ Output demo/terminal.mp4
 
 Set Shell zsh
 Set FontSize 22
-Set Width 1600
-Set Height 900
+Set Width 1680
+Set Height 768
 Set Padding 36
 Set TypingSpeed 35ms
 Set Theme "GitHub Dark"
