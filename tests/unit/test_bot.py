@@ -206,3 +206,23 @@ def test_notifier_failure_never_contains_the_token() -> None:
     with pytest.raises(NotificationError) as exc:
         notifier.send(OWNER, "hi")
     assert "secret" not in str(exc.value)
+
+
+async def test_add_and_remove_a_project_from_telegram(
+    bot: MiniCIBot, telegram: FakeTelegram, app: App
+) -> None:
+    await bot.add(update(), context(telegram, "mine", "/repos/mine"))
+    assert telegram.texts[-1] == "Added mine (main) with steps: lint, typecheck, test."
+    assert [p.name for p in app.projects.all()] == ["demo", "mine"]
+    await bot.add(update(), context(telegram, "evil", "/etc/secrets"))
+    assert telegram.texts[-1].startswith("Error: repository '/etc/secrets' is not allowed")
+    await bot.remove(update(), context(telegram, "mine"))
+    assert [p.name for p in app.projects.all()] == ["demo"]
+
+
+async def test_strangers_cannot_add_projects(
+    bot: MiniCIBot, telegram: FakeTelegram, app: App
+) -> None:
+    await bot.add(update(STRANGER), context(telegram, "mine", "/repos/mine"))
+    assert telegram.texts == ["This bot is private."]
+    assert [p.name for p in app.projects.all()] == ["demo"]

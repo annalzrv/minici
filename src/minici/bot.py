@@ -25,7 +25,9 @@ HELP = """Mini CI
 /run <project> [step] - check the branch head now
 /runs <project> - recent runs
 /logs <run id> [step] - output of a run
-/schedule <project> <minutes|off> - automatic checks"""
+/schedule <project> <minutes|off> - automatic checks
+/add <name> <repo> [branch] - register a trusted repository
+/remove <name> - remove a project and its history"""
 
 Context = ContextTypes.DEFAULT_TYPE
 Handler = Callable[[Update, Context], Coroutine[Any, Any, None]]
@@ -99,6 +101,26 @@ class MiniCIBot:
     @guarded
     async def help(self, update: Update, context: Context) -> None:
         await self._reply(update, context, HELP)
+
+    @guarded
+    async def add(self, update: Update, context: Context) -> None:
+        args = context.args or []
+        if not 2 <= len(args) <= 3:
+            raise ValidationError("usage: /add <name> <repo> [branch]")
+        branch = args[2] if len(args) == 3 else "main"
+        project = self.app.projects.add(args[0], args[1], branch)
+        steps = ", ".join(step.name for step in self.app.projects.steps(project.name))
+        await self._reply(
+            update, context, f"Added {project.name} ({project.branch}) with steps: {steps}."
+        )
+
+    @guarded
+    async def remove(self, update: Update, context: Context) -> None:
+        args = context.args or []
+        if len(args) != 1:
+            raise ValidationError("usage: /remove <name>")
+        self.app.projects.remove(args[0])
+        await self._reply(update, context, f"Removed {args[0]} and its history.")
 
     @guarded
     async def projects(self, update: Update, context: Context) -> None:
@@ -206,6 +228,8 @@ class MiniCIBot:
             "start": self.help,
             "help": self.help,
             "projects": self.projects,
+            "add": self.add,
+            "remove": self.remove,
             "run": self.run,
             "runs": self.runs,
             "logs": self.logs,

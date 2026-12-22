@@ -57,6 +57,7 @@ Create a bot with @BotFather, put the token in `.env`, add your chat id (ask @us
 | `/runs demo` | the last 10 runs |
 | `/logs 12`, `/logs 12 test` | the output of the failing step, or of the named one |
 | `/schedule demo 30`, `/schedule demo off` | automatic checks; their results arrive as messages |
+| `/add mine ~/code/mine [branch]`, `/remove mine` | register or remove a project (default steps: ruff, mypy, pytest via uv) |
 | `/projects`, `/help` | |
 
 Messages from chats that are not in the list get "This bot is private." and nothing runs. Run results are sent as a monospace block so the columns line up.
@@ -68,7 +69,7 @@ Set in `.env` (see `.env.example`): `MINICI_DB` (default `data/minici.sqlite3`),
 ```sh
 uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest
 ```
-120 tests: 78 run without git, processes or files in under a second, 42 use real git, processes and SQLite files. GitHub Actions runs the same checks on every push.
+122 tests: 80 run without git, processes or files in under a second, 42 use real git, processes and SQLite files. GitHub Actions runs the same checks on every push.
 
 ## How it works
 Each run stores the full commit hash, clones the repository into a fresh temporary folder and checks out that commit. Steps run in order with a time limit; after the first one that does not pass, the rest are skipped. A run is `failed` when the checked code said no and `error` when Mini CI itself could not do its job, such as a failed clone. Runs and step outputs are rows in SQLite, so the history of every project survives restarts. The reasoning behind each choice is in [docs/DETAILS.md](docs/DETAILS.md).
