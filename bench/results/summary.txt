@@ -1,0 +1,3 @@
+full check of the demo repo: 183 ms per run (20 runs)
+history of the last 20 runs out of 5020: 0.94 ms
+profile: bench/results/check_run.txt

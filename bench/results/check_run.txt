@@ -1,0 +1,33 @@
+         75655 function calls (75635 primitive calls) in 3.653 seconds
+
+   Ordered by: cumulative time
+   List reduced from 237 to 25 due to restriction <25>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+       20    0.001    0.000    3.653    0.183 ~/Desktop/mipt/python/minici/src/minici/services/runs.py:41(trigger)
+      120    0.002    0.000    3.137    0.026 ~/miniconda/lib/python3.13/subprocess.py:1178(communicate)
+      120    0.010    0.000    3.135    0.026 ~/miniconda/lib/python3.13/subprocess.py:2075(_communicate)
+      256    0.006    0.000    3.111    0.012 ~/miniconda/lib/python3.13/selectors.py:385(select)
+      256    3.105    0.012    3.105    0.012 {method 'poll' of 'select.poll' objects}
+       20    0.002    0.000    3.076    0.154 ~/Desktop/mipt/python/minici/src/minici/services/runs.py:58(execute)
+       80    0.003    0.000    1.845    0.023 ~/Desktop/mipt/python/minici/src/minici/adapters/git.py:36(_git)
+       80    0.004    0.000    1.842    0.023 ~/miniconda/lib/python3.13/subprocess.py:512(run)
+       20    0.002    0.000    1.597    0.080 ~/Desktop/mipt/python/minici/src/minici/services/runs.py:78(_run_steps)
+       40    0.004    0.000    1.538    0.038 ~/Desktop/mipt/python/minici/src/minici/adapters/runner.py:29(run)
+       20    0.002    0.000    1.323    0.066 ~/Desktop/mipt/python/minici/src/minici/adapters/git.py:26(checkout)
+       20    0.000    0.000    0.525    0.026 ~/Desktop/mipt/python/minici/src/minici/adapters/git.py:19(resolve_branch)
+      120    0.014    0.000    0.235    0.002 ~/miniconda/lib/python3.13/subprocess.py:817(__init__)
+      120    0.012    0.000    0.214    0.002 ~/miniconda/lib/python3.13/subprocess.py:1808(_execute_child)
+       20    0.000    0.000    0.106    0.005 ~/miniconda/lib/python3.13/tempfile.py:949(__exit__)
+       20    0.000    0.000    0.106    0.005 ~/miniconda/lib/python3.13/tempfile.py:953(cleanup)
+       20    0.000    0.000    0.105    0.005 ~/miniconda/lib/python3.13/tempfile.py:895(_rmtree)
+       20    0.001    0.000    0.105    0.005 ~/miniconda/lib/python3.13/shutil.py:714(rmtree)
+     1560    0.004    0.000    0.104    0.000 ~/miniconda/lib/python3.13/shutil.py:638(_rmtree_safe_fd)
+       80    0.001    0.000    0.095    0.001 ~/Desktop/mipt/python/minici/src/minici/adapters/sqlite_store.py:129(save_run)
+      456    0.093    0.000    0.093    0.000 {built-in method posix.read}
+      560    0.000    0.000    0.087    0.000 {built-in method builtins.next}
+      280    0.001    0.000    0.086    0.000 ~/Desktop/mipt/python/minici/src/minici/adapters/sqlite_store.py:46(_connect)
+      120    0.083    0.001    0.084    0.001 {built-in method _posixsubprocess.fork_exec}
+      260    0.000    0.000    0.062    0.000 ~/miniconda/lib/python3.13/contextlib.py:145(__exit__)
+
+
