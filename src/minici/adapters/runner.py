@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
+import signal
 import subprocess
 import time
 from collections.abc import Mapping, Sequence
@@ -27,7 +29,7 @@ class SubprocessRunner:
     def run(self, argv: Sequence[str], cwd: Path, timeout_s: float) -> CommandResult:
         started = time.monotonic()
         try:
-            completed = subprocess.run(
+            process = subprocess.Popen(
                 list(argv),
                 cwd=cwd,
                 env=self.env,
@@ -35,7 +37,7 @@ class SubprocessRunner:
                 stderr=subprocess.STDOUT,
                 text=True,
                 errors="replace",
-                timeout=timeout_s,
+                start_new_session=True,
             )
         except OSError as exc:
             log.warning("cannot start %s: %s", argv[0], exc.strerror)
@@ -45,14 +47,20 @@ class SubprocessRunner:
                 self._since(started),
                 f"cannot start {argv[0]!r}: {exc.strerror}",
             )
-        except subprocess.TimeoutExpired as exc:
+        try:
+            output, _ = process.communicate(timeout=timeout_s)
+        except subprocess.TimeoutExpired:
             log.warning("%s timed out after %.1fs", argv[0], timeout_s)
-            output = exc.output if isinstance(exc.output, str) else ""
+            self._kill_group(process)
+            output, _ = process.communicate()
             return CommandResult(StepStatus.TIMEOUT, None, self._since(started), self._tail(output))
-        status = StepStatus.PASSED if completed.returncode == 0 else StepStatus.FAILED
-        return CommandResult(
-            status, completed.returncode, self._since(started), self._tail(completed.stdout)
-        )
+        status = StepStatus.PASSED if process.returncode == 0 else StepStatus.FAILED
+        return CommandResult(status, process.returncode, self._since(started), self._tail(output))
+
+    @staticmethod
+    def _kill_group(process: subprocess.Popen[str]) -> None:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGKILL)
 
     def _tail(self, output: str) -> str:
         return output[-self.max_output_chars :]

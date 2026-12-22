@@ -1,4 +1,6 @@
+import os
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -77,3 +79,27 @@ def test_secrets_do_not_leak_into_steps(monkeypatch: pytest.MonkeyPatch, tmp_pat
 def test_minimal_env_keeps_only_safe_keys() -> None:
     env = minimal_env({"PATH": "/bin", "AWS_SECRET": "x", "HOME": "/h"})
     assert env == {"PATH": "/bin", "HOME": "/h"}
+
+
+def is_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def test_timeout_also_stops_child_processes(runner: SubprocessRunner, tmp_path: Path) -> None:
+    code = (
+        "import subprocess, time; "
+        "child = subprocess.Popen(['sleep', '30']); "
+        "open('child.pid', 'w').write(str(child.pid)); "
+        "time.sleep(30)"
+    )
+    result = runner.run([PY, "-c", code], tmp_path, 1)
+    assert result.status is StepStatus.TIMEOUT
+    child_pid = int((tmp_path / "child.pid").read_text())
+    deadline = time.monotonic() + 3
+    while is_alive(child_pid) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert not is_alive(child_pid)
