@@ -1,6 +1,6 @@
 [project]
 name = "minici"
-version = "1.0.0"
+version = "1.0.1"
 description = "A tiny CI system: run fixed checks on trusted repositories, from a CLI or a Telegram bot."
 readme = "README.md"
 requires-python = ">=3.12"
