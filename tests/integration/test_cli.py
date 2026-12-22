@@ -132,3 +132,9 @@ def test_scheduler_checks_only_new_commits(cli: Cli) -> None:
 
     code, out, _ = cli("schedule", "list")
     assert "demo" in out and "every 30 min" in out
+
+
+def test_bot_refuses_to_start_without_configuration(cli: Cli) -> None:
+    code, _, err = cli("bot")
+    assert code == 1
+    assert "TELEGRAM_BOT_TOKEN is not set" in err

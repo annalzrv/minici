@@ -1,38 +1,21 @@
 # Mini CI
 
-A small continuous integration system. You register a trusted git repository with a fixed list of checks (lint, type check, tests). Mini CI then checks out an exact commit into a fresh folder, runs the checks one by one with time limits, and keeps every result. It can be used from the command line or from a Telegram bot; both use the same services and the same SQLite database, so a run started in one shows up in the other.
+Mini CI runs a fixed list of checks (lint, type check, tests) on an exact commit of a trusted git repository and keeps every result. It can be used from the command line or from a Telegram bot, which share the same services and the same SQLite database.
 
 I built it as the final project of the MSAI Python course (topic 7, Mini CI System).
 
-| What it does | How it is shown |
-|---|---|
-| Checks an exact commit, never "whatever is on disk" | each run stores the full 40-character hash and checks it out in a fresh temporary folder |
-| Keeps the history of every project | a failed and a fixed commit of the demo project both stay listed |
-| Survives failing, hanging and broken runs | a timeout kills the step and every process it started; a crash or clone error becomes an `error` run, and the next run works |
-| Runs checks on a schedule | the scheduler checks each due project, but only when the branch has a commit that was not checked yet |
-| Works from two interfaces | CLI and Telegram bot over the same services; the bot also sends results of scheduled checks |
-| Is tested | 114 tests: 89 unit tests that need no git or network, 25 integration tests with real git, real processes and SQLite files |
-
 ## Quick start
-
-Requires Python 3.12+, git, and [uv](https://docs.astral.sh/uv/). macOS or Linux (the runner uses process groups).
+Requires Python 3.12+, git and [uv](https://docs.astral.sh/uv/), on macOS or Linux.
 
 ```sh
 uv sync
 cp .env.example .env
-uv run minici demo
+uv run minici demo                                    # sample repo: a broken commit, then a fix
+uv run minici check run demo --commit <first hash>    # FAILED, exit code 1
+uv run minici check run demo                          # PASSED, the branch head
+uv run minici run list demo
+uv run minici run logs 1 --step test
 ```
-
-`minici demo` creates a small calculator repository with two commits, one where `divide` is broken and one that fixes it, and registers it as the project `demo`. It prints both commit hashes. Then:
-
-```sh
-uv run minici check run demo --commit <first hash>   # FAILED, exit code 1
-uv run minici check run demo                         # PASSED, the branch head
-uv run minici run list demo                          # both runs
-uv run minici run logs 1 --step test                 # the failing assertion
-```
-
-The first check prints:
 
 ```
 demo #1 FAILED at 952c844d06
@@ -77,79 +60,47 @@ Create a bot with @BotFather, put the token in `.env`, add your chat id (ask @us
 Messages from chats that are not in the list get "This bot is private." and nothing runs. Run results are sent as a monospace block so the columns line up.
 
 ## Configuration
-
-| Variable | Meaning | Default |
-|---|---|---|
-| `MINICI_DB` | SQLite file shared by the CLI and the bot | `data/minici.sqlite3` |
-| `MINICI_ALLOWED_REPOS` | comma-separated prefixes of repositories that may be registered | empty (only the demo) |
-| `TELEGRAM_BOT_TOKEN` | bot token, only needed for `minici bot` | empty |
-| `MINICI_ALLOWED_CHAT_IDS` | comma-separated chat ids allowed to use the bot | empty |
-| `MINICI_LOG_LEVEL` | level of the log file `data/minici.log` | `INFO` |
-
-`.env` is ignored by git. All times are stored and shown in UTC.
+Set in `.env` (see `.env.example`): `MINICI_DB` (default `data/minici.sqlite3`), `MINICI_ALLOWED_REPOS` (comma-separated prefixes of repositories that may be registered), `TELEGRAM_BOT_TOKEN`, `MINICI_ALLOWED_CHAT_IDS` and `MINICI_LOG_LEVEL`. Logs go to `data/minici.log`. Times are in UTC.
 
 ## Checks
-
 ```sh
-uv run ruff format --check .
-uv run ruff check .
-uv run mypy
-uv run pytest                     # all 114 tests, about 4 s
-uv run pytest -m "not integration"  # 89 tests without git or processes, under 1 s
+uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest
 ```
+115 tests: 74 run without git, processes or files in under a second, 41 use real git, processes and SQLite files. GitHub Actions runs the same checks on every push.
 
-GitHub Actions runs the same commands on every push and pull request (`.github/workflows/checks.yml`).
-
-## Why these choices
-
-- **Fixed commands stored in our database, run as argument lists.** A check executes code, so the commands come from whoever registered the project, never from the repository, and are never passed through a shell. Arguments with spaces, quotes or `$` arrive unchanged, and a test proves it.
-- **An allowlist of repository prefixes.** Only repositories you trust can be registered; paths are normalised first, so `/allowed/../secrets` and `/allowed-evil/` are refused.
-- **A fresh temporary folder per run, deleted afterwards.** Nothing leaks from one run to the next, and the result belongs to the commit, not to leftovers on disk.
-- **`failed` and `error` are different.** `failed` means the checked code said no (a step exited non-zero or timed out). `error` means Mini CI could not do its job (clone failed, unknown commit, a command could not start). The first is fixed in the repository, the second in the CI setup.
-- **Steps run with a minimal environment** (`PATH`, `HOME`, `LANG`, `TMPDIR`), so the bot token never reaches the checked code.
-- **SQLite with plain SQL, no ORM.** Five tables, every query visible, no server, and WAL mode so the bot and the CLI can use the file at the same time.
-- **Polling, not webhooks.** The scheduler asks git for the branch head; a webhook would need a public address. Commits that were already checked are skipped.
-
-The reasoning for each part, the data model and the course-topic map are in [docs/DETAILS.md](docs/DETAILS.md).
+## How it works
+Each run stores the full commit hash, clones the repository into a fresh temporary folder and checks out that commit. Steps run in order with a time limit; after the first one that does not pass, the rest are skipped. A run is `failed` when the checked code said no and `error` when Mini CI itself could not do its job, such as a failed clone. Runs and step outputs are rows in SQLite, so the history of every project survives restarts. The reasoning behind each choice is in [docs/DETAILS.md](docs/DETAILS.md).
 
 ## Profiling
+A full check of the demo repository takes 183 ms, and almost all of it is waiting for git (50%) and the steps (42%), so I did not optimise Mini CI's own code. Listing the last 20 runs out of 5,020 takes 0.94 ms (`bench/profile_run.py`, results in `bench/results/`).
 
-`uv run python bench/profile_run.py` runs 20 full checks of the demo project under cProfile and times the history query on a database with 5,020 runs.
-
-| Measurement | Result |
-|---|---|
-| Full check of the demo repo (clone, checkout, 2 steps, saving) | **183 ms per run** |
-| Waiting for git (resolve branch, clone, verify, checkout) | 92 ms, 50% |
-| Waiting for the two steps | 77 ms, 42% |
-| Saving to SQLite (after each step and at the end) | 5 ms, 3% |
-| History of the last 20 runs out of 5,020 | **0.94 ms** |
-
-Almost all the time is spent waiting for other processes; Mini CI's own code is a few percent, so I did not optimise it. On a real project the steps take seconds and dominate even more. If clone time ever mattered, the next step would be keeping one clone per project and fetching into it. The history stays fast because of the `(project_id, id)` index. The full profile is in `bench/results/check_run.txt`.
-
-## Bug I found and fixed
-
-A timed-out step left its child processes running. The first runner used `subprocess.run(timeout=...)`, which kills only the process it started, so a test suite that had started a server or a `sleep` left it behind. The step now runs in its own process group, and on timeout the whole group is killed. Details and the regression test: [docs/bug-orphaned-processes.md](docs/bug-orphaned-processes.md).
+## Bug I fixed
+A timed-out step left its child processes running, because `subprocess.run` kills only the process it started. Steps now run in their own process group, and the whole group is killed on timeout ([docs/bug-orphaned-processes.md](docs/bug-orphaned-processes.md)).
 
 ## Limitations
-
-- Only trusted repositories. Steps run as your user without a container, so a malicious repository could do anything you can. Containers and a separate worker are the extensions for that.
-- One run at a time per command; the bot can run several at once in threads, but there is no queue and no limit.
+- Steps run as your user without a container, so only trusted repositories can be registered.
 - Every run clones the repository again.
-- Output is cut to the last 64,000 characters per step.
-- The default steps need `uv` in `PATH` and a project managed by uv.
-- POSIX only (`start_new_session`, `killpg`).
+- Step output is cut to the last 64,000 characters.
+- POSIX only (process groups).
 
-## Project layout
+## More
+- [docs/DETAILS.md](docs/DETAILS.md): architecture, the life of a run, the data model, the object model, the map of course topics, and the features I chose not to use.
+- [docs/bug-orphaned-processes.md](docs/bug-orphaned-processes.md): how the bug was found and its regression test.
+- `bench/results/`: the profile behind the numbers above.
 
+Built with python-telegram-bot, httpx and python-dotenv; checked with ruff, mypy and pytest.
+
+## Repo layout
 ```
-src/minici/
-  domain/       models.py, rules.py, errors.py   # no I/O
-  services/     projects.py, runs.py, schedules.py
-  ports.py      Protocols: Storage, GitClient, CommandRunner, Clock, Notifier
-  adapters/     sqlite_store.py + schema.sql, memory_store.py, git.py, runner.py,
-                clock.py, telegram_notifier.py
-  cli.py, bot.py, app.py, formatting.py, demo.py, config.py, logging_setup.py
-tests/          unit/, integration/, test_storage_contract.py, fakes.py, conftest.py
-bench/          profile_run.py, results/
-docs/           DETAILS.md, bug-orphaned-processes.md
+src/minici/domain/        models, rules and errors, with no I/O
+src/minici/services/      projects, runs, schedules
+src/minici/ports.py       Protocols for storage, git, the runner, the clock and the notifier
+src/minici/adapters/      SQLite and in-memory storage, git, subprocess runner, clock, Telegram notifier
+src/minici/cli.py         command line
+src/minici/bot.py         Telegram bot
+src/minici/app.py         wires real adapters into the services
+src/minici/demo.py        the demo repository
+tests/                    unit and integration tests, fakes, storage contract tests
+bench/                    profiling script and results
+docs/                     DETAILS.md, the bug write-up
 ```
