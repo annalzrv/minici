@@ -18,3 +18,9 @@ class CommandResult:
 
 class CommandRunner(Protocol):
     def run(self, argv: Sequence[str], cwd: Path, timeout_s: float) -> CommandResult: ...
+
+
+class GitClient(Protocol):
+    def resolve_branch(self, repo_url: str, branch: str) -> str: ...
+
+    def checkout(self, repo_url: str, commit_sha: str, dest: Path) -> None: ...

@@ -12,3 +12,7 @@ class NotFoundError(MiniCIError):
 
 class InvalidTransitionError(MiniCIError):
     pass
+
+
+class GitError(MiniCIError):
+    pass
