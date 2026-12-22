@@ -147,6 +147,21 @@ def cmd_scheduler(app: App, args: argparse.Namespace) -> int:
         time.sleep(args.interval)
 
 
+def cmd_bot(app: App, args: argparse.Namespace) -> int:
+    settings = app.settings
+    if not settings.telegram_token:
+        raise ValidationError("TELEGRAM_BOT_TOKEN is not set; put it in .env")
+    if not settings.allowed_chat_ids:
+        raise ValidationError("MINICI_ALLOWED_CHAT_IDS is empty; nobody could use the bot")
+    from minici.adapters.telegram_notifier import TelegramNotifier
+    from minici.bot import run_bot
+
+    notifier = TelegramNotifier(settings.telegram_token, settings.allowed_chat_ids)
+    print("Bot is running. Press Ctrl+C to stop.")
+    run_bot(build_app(settings, notifier), settings.telegram_token, args.interval)
+    return 0
+
+
 def positive_int(text: str) -> int:
     value = int(text)
     if value <= 0:
@@ -226,6 +241,11 @@ def build_parser() -> argparse.ArgumentParser:
     s = add(commands, "scheduler", cmd_scheduler, "run due scheduled checks in a loop")
     s.add_argument("--once", action="store_true", help="run due checks once and exit")
     s.add_argument("--interval", type=positive_int, default=30, help="seconds between checks")
+
+    b = add(commands, "bot", cmd_bot, "run the Telegram bot and the scheduler")
+    b.add_argument(
+        "--interval", type=positive_int, default=30, help="seconds between schedule checks"
+    )
     return parser
 
 
