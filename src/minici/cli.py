@@ -5,6 +5,7 @@ import shlex
 import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
 
 from minici import __version__
 from minici.app import App, build_app
@@ -37,7 +38,8 @@ def cmd_demo(app: App, args: argparse.Namespace) -> int:
     if any(p.name == "demo" for p in app.projects.all()):
         app.projects.remove("demo")
     app.projects.add("demo", str(path), "main", DEMO_STEPS)
-    print(f"Created project 'demo' from {path}")
+    shown = path.relative_to(Path.cwd()) if path.is_relative_to(Path.cwd()) else path
+    print(f"Created project 'demo' from {shown}")
     print(f"  {buggy[:10]} Add calculator (divide is broken)")
     print(f"  {fixed[:10]} Fix divide (branch head)")
     print("Try:")
