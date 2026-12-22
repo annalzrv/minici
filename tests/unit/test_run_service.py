@@ -201,3 +201,9 @@ def test_progress_shows_skipped_steps_with_the_failure(
         StepStatus.SKIPPED,
     ]
     assert states[-1].status is RunStatus.FAILED
+
+
+def test_home_relative_paths_are_expanded(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HOME", "/home/ci")
+    projects = ProjectService(MemoryStorage(), ["/home/ci/code/"])
+    assert projects.add("mine", "~/code/mine").repo_url == "/home/ci/code/mine"

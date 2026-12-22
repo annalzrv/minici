@@ -108,20 +108,20 @@ def test_validate_commit_normalises_case_and_rejects_short_hashes() -> None:
         validate_commit("abc123")
 
 
-ALLOWED = ["/Users/anna/repos/", "https://github.com/annalzrv/"]
+ALLOWED = ["/home/ci/repos/", "https://github.com/example/"]
 
 
 @pytest.mark.parametrize(
     ("url", "allowed"),
     [
-        ("/Users/anna/repos/minici", True),
-        ("/Users/anna/repos", True),
-        ("/Users/anna/repos/../secrets", False),
-        ("/Users/anna/repos-evil/x", False),
+        ("/home/ci/repos/minici", True),
+        ("/home/ci/repos", True),
+        ("/home/ci/repos/../secrets", False),
+        ("/home/ci/repos-evil/x", False),
         ("relative/path", False),
-        ("https://github.com/annalzrv/minici.git", True),
+        ("https://github.com/example/minici.git", True),
         ("https://github.com/someone-else/x.git", False),
-        ("https://evil.com/https://github.com/annalzrv/", False),
+        ("https://evil.com/https://github.com/example/", False),
     ],
 )
 def test_repo_allowlist(url: str, allowed: bool) -> None:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from collections.abc import Sequence
 
 from minici.domain.errors import ValidationError
@@ -22,6 +23,8 @@ class ProjectService:
     def add(
         self, name: str, repo_url: str, branch: str = "main", steps: Sequence[Step] = DEFAULT_STEPS
     ) -> Project:
+        if "://" not in repo_url:
+            repo_url = os.path.expanduser(repo_url)
         if not is_allowed_repo(repo_url, self.allowed_repo_prefixes):
             raise ValidationError(
                 f"repository {repo_url!r} is not allowed; add its prefix to MINICI_ALLOWED_REPOS"

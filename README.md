@@ -62,7 +62,7 @@ Create a bot with @BotFather, put the token in `.env`, add your chat id (ask @us
 Messages from chats that are not in the list get "This bot is private." and nothing runs. Run results are sent as a monospace block so the columns line up.
 
 ## Configuration
-Set in `.env` (see `.env.example`): `MINICI_DB` (default `data/minici.sqlite3`), `MINICI_ALLOWED_REPOS` (comma-separated prefixes of repositories that may be registered), `TELEGRAM_BOT_TOKEN`, `MINICI_ALLOWED_CHAT_IDS` and `MINICI_LOG_LEVEL`. Logs go to `data/minici.log`. Times are in UTC.
+Set in `.env` (see `.env.example`): `MINICI_DB` (default `data/minici.sqlite3`), `MINICI_ALLOWED_REPOS` (comma-separated prefixes of repositories that may be registered, such as `~/code/` or `https://github.com/you/`; `~` is your home folder), `TELEGRAM_BOT_TOKEN`, `MINICI_ALLOWED_CHAT_IDS` and `MINICI_LOG_LEVEL`. Logs go to `data/minici.log`. Times are in UTC.
 
 ## Checks
 ```sh
