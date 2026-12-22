@@ -3,10 +3,18 @@ from __future__ import annotations
 import posixpath
 from collections.abc import Sequence
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from minici.domain.errors import InvalidTransitionError, ValidationError
-from minici.domain.models import COMMIT_PATTERN, Run, RunStatus, Step, StepResult, StepStatus
+from minici.domain.models import (
+    COMMIT_PATTERN,
+    Run,
+    RunStatus,
+    Schedule,
+    Step,
+    StepResult,
+    StepStatus,
+)
 
 
 def run_status(results: Sequence[StepResult]) -> RunStatus:
@@ -86,3 +94,11 @@ def is_allowed_repo(repo_url: str, allowed_prefixes: Sequence[str]) -> bool:
         if path == root or path.startswith(root.rstrip("/") + "/"):
             return True
     return False
+
+
+def is_due(schedule: Schedule, now: datetime) -> bool:
+    return schedule.enabled and schedule.next_due_at <= now
+
+
+def advance(schedule: Schedule, now: datetime) -> Schedule:
+    return replace(schedule, next_due_at=now + timedelta(minutes=schedule.every_minutes))

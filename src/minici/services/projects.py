@@ -33,6 +33,9 @@ class ProjectService:
     def get(self, name: str) -> Project:
         return self.storage.get_project(name)
 
+    def get_by_id(self, project_id: int) -> Project:
+        return self.storage.get_project_by_id(project_id)
+
     def steps(self, name: str) -> list[Step]:
         return self.storage.get_steps(self.get(name).id)
 
