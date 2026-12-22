@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import html
 from collections.abc import Iterable
 
 import httpx
@@ -30,13 +31,15 @@ class TelegramNotifier:
     def run_finished(self, project: Project, run: Run) -> None:
         if run.trigger is not Trigger.SCHEDULE:
             return
-        text = "Scheduled check\n" + run_summary(project.name, run)
+        text = f"<pre>{html.escape('Scheduled check\n' + run_summary(project.name, run))}</pre>"
         for chat_id in self.chat_ids:
             self.send(chat_id, text)
 
     def send(self, chat_id: int, text: str) -> None:
         try:
-            response = self.client.post(self._url, json={"chat_id": chat_id, "text": text})
+            response = self.client.post(
+                self._url, json={"chat_id": chat_id, "text": text, "parse_mode": "HTML"}
+            )
             response.raise_for_status()
         except httpx.HTTPError as exc:
             raise NotificationError(f"telegram request failed: {type(exc).__name__}") from None

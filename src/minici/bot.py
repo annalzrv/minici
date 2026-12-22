@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import html
 import logging
 from collections.abc import Callable, Coroutine
 from typing import Any
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram.constants import ParseMode
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes
 
 from minici.app import App
@@ -42,10 +44,10 @@ def guarded(method: Method) -> Method:
         try:
             await method(self, update, context)
         except MiniCIError as exc:
-            await context.bot.send_message(chat.id, f"⚠️ {exc}")
+            await context.bot.send_message(chat.id, f"Error: {exc}")
         except Exception:
             log.exception("bot handler %s failed", method.__name__)
-            await context.bot.send_message(chat.id, "⚠️ Internal error, see the logs.")
+            await context.bot.send_message(chat.id, "Internal error, see the logs.")
 
     return wrapper
 
@@ -75,7 +77,11 @@ def logs_text(run: Run, step: str | None = None) -> str:
         parts.append(f"--- {result.step_name} ({result.status}) ---")
         parts.append(tail(result.output, 40) or "(no output)")
     text = "\n".join(parts)
-    return text if len(text) <= MAX_MESSAGE else "…" + text[-MAX_MESSAGE:]
+    return text if len(text) <= MAX_MESSAGE else "...\n" + text[-MAX_MESSAGE:]
+
+
+def as_code(text: str) -> str:
+    return f"<pre>{html.escape(text)}</pre>"
 
 
 def parse_run_id(text: str) -> int:
@@ -113,7 +119,9 @@ class MiniCIBot:
         if len(args) != 1:
             raise ValidationError("usage: /runs <project>")
         runs = self.app.runs.history(args[0], limit=10)
-        await self._reply(update, context, "\n".join(map(run_line, runs)) or "No runs yet.")
+        await self._reply(
+            update, context, "\n".join(map(run_line, runs)) or "No runs yet.", code=True
+        )
 
     @guarded
     async def logs(self, update: Update, context: Context) -> None:
@@ -121,7 +129,9 @@ class MiniCIBot:
         if not 1 <= len(args) <= 2:
             raise ValidationError("usage: /logs <run id> [step]")
         run = self.app.runs.get(parse_run_id(args[0]))
-        await self._reply(update, context, logs_text(run, args[1] if len(args) == 2 else None))
+        await self._reply(
+            update, context, logs_text(run, args[1] if len(args) == 2 else None), code=True
+        )
 
     @guarded
     async def schedule(self, update: Update, context: Context) -> None:
@@ -147,7 +157,7 @@ class MiniCIBot:
         action, _, raw_id = query.data.partition(":")
         run = self.app.runs.get(parse_run_id(raw_id))
         if action == "logs":
-            await self._reply(update, context, logs_text(run))
+            await self._reply(update, context, logs_text(run), code=True)
         elif action == "rerun":
             project = self.app.projects.get_by_id(run.project_id)
             await self._check(update, context, project.name, run.only_step, run.commit_sha)
@@ -161,9 +171,9 @@ class MiniCIBot:
         commit: str | None = None,
     ) -> None:
         target = f"{project} at {commit[:10]}" if commit else project
-        await self._reply(update, context, f"⏳ Checking {target}…")
+        await self._reply(update, context, f"Checking {target}...")
         run = await asyncio.to_thread(self.app.runs.trigger, project, commit, step)
-        await self._reply(update, context, run_summary(project, run), run_buttons(run))
+        await self._reply(update, context, run_summary(project, run), run_buttons(run), code=True)
 
     async def tick(self, context: Context) -> None:
         try:
@@ -180,10 +190,16 @@ class MiniCIBot:
         context: Context,
         text: str,
         markup: InlineKeyboardMarkup | None = None,
+        code: bool = False,
     ) -> None:
         chat = update.effective_chat
         assert chat is not None
-        await context.bot.send_message(chat.id, text, reply_markup=markup)
+        if code:
+            await context.bot.send_message(
+                chat.id, as_code(text), reply_markup=markup, parse_mode=ParseMode.HTML
+            )
+        else:
+            await context.bot.send_message(chat.id, text, reply_markup=markup)
 
     def handlers(self) -> dict[str, Handler]:
         return {

@@ -48,12 +48,12 @@ def test_demo_workflow_failed_then_fixed_with_history(cli: Cli) -> None:
 
     code, out, _ = cli("check", "run", "demo")
     assert code == 0
-    assert f"passed at {fixed[:10]}" in out
+    assert f"PASSED at {fixed[:10]}" in out
 
     code, out, _ = cli("run", "list", "demo")
     lines = out.strip().splitlines()
-    assert lines[0].startswith("#2 ✅ passed")
-    assert lines[1].startswith("#1 ❌ failed")
+    assert lines[0].startswith("#2    passed")
+    assert lines[1].startswith("#1    failed")
 
     code, out, _ = cli("run", "logs", "1", "--step", "test")
     assert "ZeroDivisionError not raised" in out
@@ -67,7 +67,7 @@ def test_data_survives_a_restart(
     restarted = Cli(tmp_path, capsys)
     code, out, _ = restarted("run", "show", "1")
     assert code == 0
-    assert "demo #1 passed" in out
+    assert "demo #1 PASSED" in out
 
 
 def test_errors_go_to_stderr_with_a_non_zero_exit(cli: Cli) -> None:

@@ -1,3 +1,4 @@
+import html
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
@@ -26,8 +27,16 @@ STEPS = [Step("lint", ("ruff",), 60), Step("test", ("pytest",), 60)]
 class FakeTelegram:
     sent: list[tuple[int, str, Any]] = field(default_factory=list)
 
-    async def send_message(self, chat_id: int, text: str, reply_markup: Any = None) -> None:
-        self.sent.append((chat_id, text, reply_markup))
+    async def send_message(
+        self, chat_id: int, text: str, reply_markup: Any = None, parse_mode: Any = None
+    ) -> None:
+        self.sent.append(
+            (
+                chat_id,
+                html.unescape(text.removeprefix("<pre>").removesuffix("</pre>")),
+                reply_markup,
+            )
+        )
 
     @property
     def texts(self) -> list[str]:
@@ -91,8 +100,8 @@ async def test_run_reports_progress_then_the_result_with_buttons(
     runner.outcomes["pytest"] = result(StepStatus.FAILED, 1, "1 failed")
     await bot.run(update(), context(telegram, "demo"))
     started, finished = telegram.sent
-    assert started[1] == "⏳ Checking demo…"
-    assert finished[1].startswith("❌ demo #1 failed")
+    assert started[1] == "Checking demo..."
+    assert finished[1].startswith("demo #1 FAILED")
     buttons = [b.callback_data for b in finished[2].inline_keyboard[0]]
     assert buttons == ["logs:1", "rerun:1"]
     assert app.runs.history("demo")[0].status is RunStatus.FAILED
@@ -117,7 +126,7 @@ async def test_rerun_button_checks_the_same_commit_again(
     await bot.button(update(query=FakeQuery("rerun:1")), context(telegram))
     first, second = app.runs.history("demo")[::-1]
     assert second.commit_sha == first.commit_sha
-    assert telegram.texts[-2].startswith("⏳ Checking demo at ")
+    assert telegram.texts[-2].startswith("Checking demo at ")
 
 
 async def test_user_errors_are_explained(bot: MiniCIBot, telegram: FakeTelegram) -> None:
@@ -126,11 +135,11 @@ async def test_user_errors_are_explained(bot: MiniCIBot, telegram: FakeTelegram)
     await bot.logs(update(), context(telegram, "abc"))
     await bot.schedule(update(), context(telegram, "demo", "soon"))
     assert telegram.texts == [
-        "⚠️ usage: /run <project> [step]",
-        "⏳ Checking ghost…",
-        "⚠️ no project named 'ghost'",
-        "⚠️ 'abc' is not a run id",
-        "⚠️ minutes must be a positive whole number",
+        "Error: usage: /run <project> [step]",
+        "Checking ghost...",
+        "Error: no project named 'ghost'",
+        "Error: 'abc' is not a run id",
+        "Error: minutes must be a positive whole number",
     ]
 
 
@@ -142,7 +151,7 @@ async def test_unexpected_errors_do_not_leak_details(
 
     monkeypatch.setattr(app.projects, "all", explode)
     await bot.projects(update(), context(telegram))
-    assert telegram.texts == ["⚠️ Internal error, see the logs."]
+    assert telegram.texts == ["Internal error, see the logs."]
 
 
 async def test_schedule_on_and_off(bot: MiniCIBot, telegram: FakeTelegram, app: App) -> None:
@@ -159,7 +168,7 @@ async def test_runs_and_projects_lists(bot: MiniCIBot, telegram: FakeTelegram) -
     await bot.run(update(), context(telegram, "demo"))
     await bot.runs(update(), context(telegram, "demo"))
     assert telegram.texts[0] == "demo (main)"
-    assert telegram.texts[-1].startswith("#1 ✅ passed")
+    assert telegram.texts[-1].startswith("#1    passed")
 
 
 def scheduled_run(trigger: Trigger) -> Run:

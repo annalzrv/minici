@@ -1,22 +1,6 @@
 from __future__ import annotations
 
-from minici.domain.models import Run, RunStatus, StepStatus
-
-RUN_ICONS = {
-    RunStatus.QUEUED: "…",
-    RunStatus.RUNNING: "▶",
-    RunStatus.PASSED: "✅",
-    RunStatus.FAILED: "❌",
-    RunStatus.ERROR: "⚠️",
-}
-
-STEP_ICONS = {
-    StepStatus.PASSED: "✅",
-    StepStatus.FAILED: "❌",
-    StepStatus.TIMEOUT: "⏱",
-    StepStatus.ERROR: "⚠️",
-    StepStatus.SKIPPED: "·",
-}
+from minici.domain.models import Run
 
 
 def duration(run: Run) -> str:
@@ -29,20 +13,18 @@ def run_line(run: Run) -> str:
     scope = f" [{run.only_step}]" if run.only_step else ""
     when = run.created_at.strftime("%Y-%m-%d %H:%M")
     return (
-        f"#{run.id} {RUN_ICONS[run.status]} {run.status:<7} {run.commit_sha[:10]} "
-        f"{when} {run.trigger}{scope} {duration(run)}"
+        f"#{run.id:<4} {run.status:<7} {run.commit_sha[:10]}  {when}  "
+        f"{run.trigger:<8} {duration(run):>6}{scope}"
     )
 
 
 def run_summary(project_name: str, run: Run) -> str:
-    lines = [
-        f"{RUN_ICONS[run.status]} {project_name} #{run.id} {run.status} at {run.commit_sha[:10]}"
-    ]
+    lines = [f"{project_name} #{run.id} {run.status.upper()} at {run.commit_sha[:10]}"]
+    width = max((len(r.step_name) for r in run.results), default=0)
     for result in run.results:
-        code = "" if result.exit_code is None else f" (exit {result.exit_code})"
+        code = "" if result.exit_code is None else f"  exit {result.exit_code}"
         lines.append(
-            f"  {STEP_ICONS[result.status]} {result.step_name:<10} {result.status:<7}"
-            f" {result.duration_s:6.1f}s{code}"
+            f"  {result.step_name:<{width}}  {result.status:<7} {result.duration_s:6.1f}s{code}"
         )
     if run.error_message:
         lines.append(f"  {run.error_message}")
