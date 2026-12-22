@@ -68,7 +68,7 @@ Set in `.env` (see `.env.example`): `MINICI_DB` (default `data/minici.sqlite3`),
 ```sh
 uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest
 ```
-119 tests: 77 run without git, processes or files in under a second, 42 use real git, processes and SQLite files. GitHub Actions runs the same checks on every push.
+120 tests: 78 run without git, processes or files in under a second, 42 use real git, processes and SQLite files. GitHub Actions runs the same checks on every push.
 
 ## How it works
 Each run stores the full commit hash, clones the repository into a fresh temporary folder and checks out that commit. Steps run in order with a time limit; after the first one that does not pass, the rest are skipped. A run is `failed` when the checked code said no and `error` when Mini CI itself could not do its job, such as a failed clone. Runs and step outputs are rows in SQLite, so the history of every project survives restarts. The reasoning behind each choice is in [docs/DETAILS.md](docs/DETAILS.md).

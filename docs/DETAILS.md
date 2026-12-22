@@ -64,7 +64,7 @@ The history of all projects lives in the same tables, separated by `project_id`.
 | Environments and dependencies | `pyproject.toml`, `uv.lock`, Python ≥ 3.12, dev tools in a separate dependency group |
 | Typing and analysis | annotations everywhere in `src/`, `mypy --strict`, `ruff` for lint and format, configuration in `pyproject.toml` |
 | Errors and resources | validation in models and services, readable messages, connections closed in `finally`, temporary folders always removed, timeouts on every git call (120 s), every step (per step) and every Telegram request (10 s) |
-| Testing and debugging | 77 unit and 42 integration tests, fixtures (`sample_repo`, fakes), a fake clock and fake Telegram, end-to-end tests for the CLI and for bot handlers; the documented bug in `docs/bug-orphaned-processes.md` with its regression test |
+| Testing and debugging | 78 unit and 42 integration tests, fixtures (`sample_repo`, fakes), a fake clock and fake Telegram, end-to-end tests for the CLI and for bot handlers; the documented bug in `docs/bug-orphaned-processes.md` with its regression test |
 | Logging | configured once in `logging_setup.py`: everything to `data/minici.log`, only warnings to stderr so logs never mix with CLI output; `httpx` is kept at WARNING because Telegram URLs contain the token, and notifier errors never include it |
 | Profiling | `bench/profile_run.py`, results in the README and `bench/results/` |
 | Git | small commits, CI on every push, a working branch merged through a reviewed pull request, tag `v1.0.0` |
