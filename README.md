@@ -10,18 +10,20 @@ Requires Python 3.12+, git and [uv](https://docs.astral.sh/uv/), on macOS or Lin
 ```sh
 uv sync
 cp .env.example .env
-uv run minici demo                                    # sample repo: a broken commit, then a fix
-uv run minici check run demo --commit <first hash>    # FAILED, exit code 1
-uv run minici check run demo                          # PASSED, the branch head
+uv run minici demo                    # sample repo: a broken commit, then a fix
+uv run minici check run demo --commit 7d8c3c44d2837ed1f8a37510de5108409c21076e
+uv run minici check run demo          # the branch head
 uv run minici run list demo
 uv run minici run logs 1 --step test
 ```
 
+The demo commits have fixed dates, so their hashes are the same on every machine. Steps are printed as soon as they finish:
+
 ```
-demo #1 FAILED at 952c844d06
+Checking demo #1 at 7d8c3c44d2
   compile  passed     0.0s  exit 0
   test     failed     0.0s  exit 1
-  total 0.2s
+FAILED in 0.2s
 ```
 
 ## Command line
@@ -66,7 +68,7 @@ Set in `.env` (see `.env.example`): `MINICI_DB` (default `data/minici.sqlite3`),
 ```sh
 uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest
 ```
-115 tests: 74 run without git, processes or files in under a second, 41 use real git, processes and SQLite files. GitHub Actions runs the same checks on every push.
+119 tests: 77 run without git, processes or files in under a second, 42 use real git, processes and SQLite files. GitHub Actions runs the same checks on every push.
 
 ## How it works
 Each run stores the full commit hash, clones the repository into a fresh temporary folder and checks out that commit. Steps run in order with a time limit; after the first one that does not pass, the rest are skipped. A run is `failed` when the checked code said no and `error` when Mini CI itself could not do its job, such as a failed clone. Runs and step outputs are rows in SQLite, so the history of every project survives restarts. The reasoning behind each choice is in [docs/DETAILS.md](docs/DETAILS.md).

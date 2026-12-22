@@ -168,3 +168,36 @@ def test_project_service_rejects_untrusted_repos_and_duplicate_steps(tmp_path: P
     with pytest.raises(ValidationError, match="invalid project name"):
         projects.add("Bad Name", "/repos/x")
     assert projects.all() == []
+
+
+def test_progress_yields_every_state_of_the_run(service: RunService) -> None:
+    states = list(service.progress("demo"))
+    assert [s.status for s in states] == [
+        RunStatus.QUEUED,
+        RunStatus.RUNNING,
+        RunStatus.RUNNING,
+        RunStatus.RUNNING,
+        RunStatus.RUNNING,
+        RunStatus.PASSED,
+    ]
+    assert [len(s.results) for s in states] == [0, 0, 1, 2, 3, 3]
+
+
+def test_progress_is_lazy_and_raises_on_first_next(service: RunService, runner: FakeRunner) -> None:
+    states = service.progress("ghost")
+    assert runner.calls == []
+    with pytest.raises(NotFoundError):
+        next(states)
+
+
+def test_progress_shows_skipped_steps_with_the_failure(
+    service: RunService, runner: FakeRunner
+) -> None:
+    runner.outcomes["ruff"] = result(StepStatus.FAILED, 1)
+    states = list(service.progress("demo"))
+    assert [r.status for r in states[2].results] == [
+        StepStatus.FAILED,
+        StepStatus.SKIPPED,
+        StepStatus.SKIPPED,
+    ]
+    assert states[-1].status is RunStatus.FAILED

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from minici.domain.models import Run
+from minici.domain.models import Run, StepResult
 
 
 def duration(run: Run) -> str:
@@ -18,14 +18,15 @@ def run_line(run: Run) -> str:
     )
 
 
+def step_line(result: StepResult, width: int) -> str:
+    code = "" if result.exit_code is None else f"  exit {result.exit_code}"
+    return f"  {result.step_name:<{width}}  {result.status:<7} {result.duration_s:6.1f}s{code}"
+
+
 def run_summary(project_name: str, run: Run) -> str:
     lines = [f"{project_name} #{run.id} {run.status.upper()} at {run.commit_sha[:10]}"]
     width = max((len(r.step_name) for r in run.results), default=0)
-    for result in run.results:
-        code = "" if result.exit_code is None else f"  exit {result.exit_code}"
-        lines.append(
-            f"  {result.step_name:<{width}}  {result.status:<7} {result.duration_s:6.1f}s{code}"
-        )
+    lines.extend(step_line(result, width) for result in run.results)
     if run.error_message:
         lines.append(f"  {run.error_message}")
     lines.append(f"  total {duration(run)}")

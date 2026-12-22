@@ -22,7 +22,8 @@ The interfaces only parse input and format output. The services carry out whole 
 4. Inside `tempfile.TemporaryDirectory`, git clones the repository and checks out exactly that commit in detached mode.
 5. The steps run in order through the `CommandRunner`. Each result is saved as soon as it exists. After the first step that does not pass, the remaining steps are recorded as `skipped`.
 6. The run is finished. Its status is derived from the step results: any `error` gives `error`, any `failed` or `timeout` gives `failed`, all `passed` gives `passed`, and no results at all gives `error`, so a run that checked nothing never looks green.
-7. A `GitError` or any unexpected exception turns the run into `error` with a message; the exception never leaves `execute`. The temporary folder is removed in every case. The notifier is called last, and its failure is only logged.
+7. `RunService.progress()` is a generator that yields the run after each of these changes: created, started, each finished step, and done. The CLI prints every step the moment it finishes, and `trigger()` simply keeps the last value. A generator fits because the caller decides what to do with each state while the run is still going, without callbacks, and the service code stays a plain top-to-bottom loop. Errors that happen before a run exists are raised on the first `next()`. The iterator has to be consumed to the end, otherwise the run stays `running`; both callers do.
+8. A `GitError` or any unexpected exception turns the run into `error` with a message; the exception never leaves `execute`. The temporary folder is removed in every case. The notifier is called last, and its failure is only logged.
 
 ## Data model
 
@@ -58,12 +59,12 @@ The history of all projects lives in the same tables, separated by `project_id`.
 |---|---|
 | Object model and OOP | frozen models with invariants and value equality, transition functions, `RunStatus.is_finished` property (`domain/`) |
 | Composition and polymorphism | services receive their dependencies; `Storage` has two implementations (`SqliteStorage`, `MemoryStorage`) that pass the same contract tests in `tests/test_storage_contract.py`; `CommandRunner`, `GitClient`, `Clock`, `Notifier` have real and fake versions. Inheritance only where it helps: the exception hierarchy and `StrEnum` |
-| Collections and protocols | sets for status aggregation (`run_status`), dicts by id in `MemoryStorage` (O(1) lookups), tuples for immutable sequences, the SQLite index making history O(log n + k), generator expressions throughout. Context managers: `_connect`, `TemporaryDirectory`, `contextlib.suppress`. Decorators: `@guarded` in the bot, `@contextmanager`, `@property`, `@staticmethod` |
+| Collections and protocols | sets for status aggregation (`run_status`), dicts by id in `MemoryStorage` (O(1) lookups), tuples for immutable sequences, the SQLite index making history O(log n + k), `RunService.progress()` is a generator that streams the states of a run to the CLI (see above). Context managers: `_connect`, `TemporaryDirectory`, `contextlib.suppress`. Decorators: `@guarded` in the bot, `@contextmanager`, `@property`, `@staticmethod` |
 | Modules and packages | `src/` layout, `minici` entry point and `python -m minici`; importing any module starts nothing |
 | Environments and dependencies | `pyproject.toml`, `uv.lock`, Python ≥ 3.12, dev tools in a separate dependency group |
 | Typing and analysis | annotations everywhere in `src/`, `mypy --strict`, `ruff` for lint and format, configuration in `pyproject.toml` |
 | Errors and resources | validation in models and services, readable messages, connections closed in `finally`, temporary folders always removed, timeouts on every git call (120 s), every step (per step) and every Telegram request (10 s) |
-| Testing and debugging | 74 unit and 41 integration tests, fixtures (`sample_repo`, fakes), a fake clock and fake Telegram, end-to-end tests for the CLI and for bot handlers; the documented bug in `docs/bug-orphaned-processes.md` with its regression test |
+| Testing and debugging | 77 unit and 42 integration tests, fixtures (`sample_repo`, fakes), a fake clock and fake Telegram, end-to-end tests for the CLI and for bot handlers; the documented bug in `docs/bug-orphaned-processes.md` with its regression test |
 | Logging | configured once in `logging_setup.py`: everything to `data/minici.log`, only warnings to stderr so logs never mix with CLI output; `httpx` is kept at WARNING because Telegram URLs contain the token, and notifier errors never include it |
 | Profiling | `bench/profile_run.py`, results in the README and `bench/results/` |
 | Git | small commits, CI on every push, a working branch merged through a reviewed pull request, tag `v1.0.0` |

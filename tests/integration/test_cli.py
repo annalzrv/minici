@@ -48,7 +48,8 @@ def test_demo_workflow_failed_then_fixed_with_history(cli: Cli) -> None:
 
     code, out, _ = cli("check", "run", "demo")
     assert code == 0
-    assert f"PASSED at {fixed[:10]}" in out
+    assert f"Checking demo #2 at {fixed[:10]}" in out
+    assert out.strip().splitlines()[-1].startswith("PASSED in ")
 
     code, out, _ = cli("run", "list", "demo")
     lines = out.strip().splitlines()
@@ -138,3 +139,10 @@ def test_bot_refuses_to_start_without_configuration(cli: Cli) -> None:
     code, _, err = cli("bot")
     assert code == 1
     assert "TELEGRAM_BOT_TOKEN is not set" in err
+
+
+def test_demo_commits_are_the_same_every_time(cli: Cli) -> None:
+    cli("demo")
+    first = cli.demo_commits()
+    cli("demo")
+    assert cli.demo_commits() == first

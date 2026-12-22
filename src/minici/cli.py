@@ -12,7 +12,7 @@ from minici.config import load_settings
 from minici.demo import DEMO_STEPS, create_demo_repo
 from minici.domain.errors import MiniCIError, ValidationError
 from minici.domain.models import RunStatus, Step
-from minici.formatting import run_line, run_summary
+from minici.formatting import duration, run_line, run_summary, step_line
 from minici.logging_setup import setup_logging
 from minici.services.projects import DEFAULT_STEPS
 
@@ -77,8 +77,17 @@ def cmd_project_remove(app: App, args: argparse.Namespace) -> int:
 
 
 def cmd_check_run(app: App, args: argparse.Namespace) -> int:
-    run = app.runs.trigger(args.name, commit_sha=args.commit, only_step=args.step)
-    print(run_summary(args.name, run))
+    width = max(len(step.name) for step in app.projects.steps(args.name))
+    printed = 0
+    for run in app.runs.progress(args.name, commit_sha=args.commit, only_step=args.step):
+        if run.status is RunStatus.QUEUED:
+            print(f"Checking {args.name} #{run.id} at {run.commit_sha[:10]}", flush=True)
+        for result in run.results[printed:]:
+            print(step_line(result, width), flush=True)
+        printed = len(run.results)
+    if run.error_message:
+        print(f"  {run.error_message}")
+    print(f"{run.status.upper()} in {duration(run)}")
     return 0 if run.status is RunStatus.PASSED else 1
 
 

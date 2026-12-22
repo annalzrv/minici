@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
+from minici.adapters.runner import minimal_env
 from minici.domain.models import Step
 
 CALC_BUGGY = """def add(a, b):
@@ -52,10 +54,20 @@ DEMO_STEPS = (
 )
 
 
+FIXED_DATE = "2026-12-01T12:00:00+00:00"
+
+
 def _git(repo: Path, *args: str) -> str:
+    env = {
+        **minimal_env(os.environ),
+        "GIT_AUTHOR_DATE": FIXED_DATE,
+        "GIT_COMMITTER_DATE": FIXED_DATE,
+        "GIT_CONFIG_GLOBAL": os.devnull,
+    }
     return subprocess.run(
         ["git", "-c", "user.name=Mini CI demo", "-c", "user.email=demo@minici.local", *args],
         cwd=repo,
+        env=env,
         check=True,
         capture_output=True,
         text=True,
